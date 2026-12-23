@@ -1,0 +1,26 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests
+        run: dotnet run --project Tests/Tests.csproj
+      - name: Publish
+        run: dotnet publish PCPulse.csproj -c Release --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+      - name: Installer
+        run: |
+          choco install nsis -y --no-progress
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /INPUTCHARSET UTF8 /DSRC=..\publish /DOUT=..\PCPulse-Setup.exe tools\installer.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCPulse
+          path: |
+            PCPulse-Setup.exe
+            publish/PCPulse.exe
