@@ -1,0 +1,65 @@
+using System; using System.Collections.Generic; using System.IO; using System.Linq; using PCPulse;
+int fail = 0, total = 0;
+void Ok(bool c, string n) { total++; if (!c) { fail++; Console.WriteLine("FAIL " + n); } }
+var game = new GameEntry { Id = "g1", Name = "Test", KnownId = "cs2" };
+Session Run(int sec, double cpu, double ram, double? gpu, double? temp = null) {
+  var t = new DateTime(2026, 3, 1, 12, 0, 0); var r = new Recorder(game, t);
+  for (int i = 1; i <= sec; i++) r.Add(new Sample { Time = t.AddSeconds(i), Cpu = cpu, Ram = ram, Gpu = gpu, GpuTemp = temp, RamTotalGb = 16 });
+  return r.Finish(t.AddSeconds(sec), 8, 100);
+}
+var s = Run(20000, 50, 60, 80);
+Ok(Math.Abs(s.DurationSec - 20000) < 1, "duration"); Ok(s.Cpu.Avg == 50 && s.Ram.Max == 60 && s.Gpu.Avg == 80, "stats");
+Ok(s.Series.Count <= 601, "series bounded " + s.Series.Count); Ok(s.CpuTemp == null && s.GpuTemp == null, "no temp => null");
+var rz = new Recorder(game, DateTime.Today); rz.Add(new Sample { Time = DateTime.Today.AddSeconds(1) }); rz.Add(new Sample { Time = DateTime.Today.AddHours(3) });
+Ok(rz.DurationSec <= 1.01, "sleep not counted");
+Ok(Run(100, 1, 1, null).Gpu == null, "no gpu");
+string[] Keys(Session x) => Advisor.Evaluate(x, "cs2").Select(f => f.Key).ToArray();
+Ok(Keys(Run(600, 97, 60, 50)).Contains("cpu_crit"), "cpu crit");
+Ok(Keys(Run(600, 30, 96, 50)).Contains("ram_full"), "ram full");
+Ok(Keys(Run(600, 80, 50, 30)).Contains("gpu_low_cpu"), "bottleneck");
+var good = Keys(Run(600, 30, 50, 60));
+Ok(good.Contains("good") && !good.Any(k => k.StartsWith("game_") || k.EndsWith("_hot") || k == "temp_ok"), "good session: " + string.Join(",", good));
+Ok(Keys(Run(600, 30, 50, 60, 90)).Contains("gpu_hot"), "hot");
+Ok(Keys(Run(60, 30, 50, 60)).Contains("short") && !Keys(Run(60, 30, 50, 60)).Contains("good"), "short");
+Ok(Phrases.TotalVariants >= 1000, "1000 phrases " + Phrases.TotalVariants);
+var all = Phrases.All.Values.SelectMany(p => { var a = Phrases.Advice(p) ?? new[] { "" }; return p.Ru.SelectMany(o => a.Select(x => o + " " + x)); }).ToList();
+Ok(all.Distinct().Count() >= 1000, "unique " + all.Distinct().Count());
+var recent = new List<PhraseRef>(); var texts = new List<string>(); var bad = Run(600, 97, 96, 99, 90);
+foreach (var en in new[] { false, true }) { L.En = en;
+  for (int i = 0; i < 12; i++) { bad.Advice = Advisor.Choose(Advisor.Evaluate(bad, "cs2"), recent); recent.AddRange(bad.Advice);
+    var c = Advisor.Conclusion(bad, "cs2"); Ok(c.All(x => !x.text.Contains('{')), "placeholders " + string.Join("|", c.Select(x => x.text))); texts.Add(c.First(x => x.category == Phrases.CategoryName("cpu")).text); } }
+Ok(texts.Zip(texts.Skip(1)).All(p => p.First != p.Second), "no immediate repeats");
+L.En = false;
+var dir = Path.Combine(Path.GetTempPath(), "pp" + Guid.NewGuid().ToString("N"));
+var h = new HistoryStore(dir); s.Advice = Advisor.Choose(Advisor.Evaluate(s, null), new List<PhraseRef>()); h.Add(s); h.Add(Run(100, 1, 1, 1));
+var h2 = new HistoryStore(dir); Ok(h2.All().Count == 2 && h2.Get(s.Id).Series.Count == s.Series.Count, "persist");
+File.WriteAllText(Path.Combine(dir, "history.json"), "{broken"); Ok(new HistoryStore(dir).All().Count >= 1, "recover from backup");
+h2.Delete(s.Id); Ok(new HistoryStore(dir).All().Count == 1 && !File.Exists(Path.Combine(dir, "history.json.bak")), "delete");
+h2.Clear(); Ok(new HistoryStore(dir).All().Count == 0, "clear");
+var st = new Settings(); var y = YearSummary.Build(new[] { s, Run(100, 90, 50, null) }, new DateTime(2026,1,1), new DateTime(2027,1,1), st);
+Ok(y.Sessions == 2 && y.Games == 1 && y.Longest == s && y.Incomplete.Count == 0, "year");
+st.HistoryDeletions.Add(new DateTime(2026,5,1)); Ok(YearSummary.Build(new Session[0], new DateTime(2026,1,1), new DateTime(2027,1,1), st).Incomplete.Count == 1, "incomplete");
+var lib = new List<GameEntry>();
+GameEntry M(string exe, string path, string title, bool auto = true) => GameRules.Match(new ProcCandidate { Exe = exe, Path = path, Title = title }, lib, auto);
+Ok(M("cs2.exe", @"C:\x\cs2.exe", "CS")?.KnownId == "cs2", "cs2");
+Ok(M("javaw.exe", @"C:\j\javaw.exe", "Minecraft 1.21")?.Name == "Minecraft", "mc java");
+Ok(M("javaw.exe", @"C:\j\javaw.exe", "IntelliJ") == null, "other java");
+Ok(M("minecraft.exe", @"C:\m\minecraft.exe", "Minecraft Launcher") == null, "mc launcher");
+Ok(M("hades.exe", @"D:\SteamLibrary\steamapps\common\Hades\hades.exe", "Hades")?.Name == "Hades", "steam folder");
+Ok(M("hades.exe", @"D:\SteamLibrary\steamapps\common\Hades\hades.exe", null) == null, "no window");
+Ok(M("steam.exe", @"C:\Steam\steam.exe", "Steam") == null, "steam itself");
+Ok(M("unitycrashhandler64.exe", @"D:\steamapps\common\A\UnityCrashHandler64.exe", "x") == null, "helper");
+Ok(M("cs2.exe", @"C:\x\cs2.exe", "CS", false) == null, "auto off");
+lib.Add(new GameEntry { Id = "r", Name = "CS", Exe = "cs2.exe", KnownId = "cs2", Removed = true }); Ok(M("cs2.exe", @"C:\x\cs2.exe", "CS") == null, "removed stays removed");
+lib.Add(new GameEntry { Id = "m", Name = "Mine", Exe = "app.exe", Path = @"C:\a\app.exe", Manual = true });
+Ok(M("app.exe", @"C:\a\app.exe", null)?.Id == "m" && M("app.exe", @"C:\other\app.exe", null) == null, "manual by path");
+var folder = new GameEntry { Id = "f", Name = "Folder", Path = @"D:\G\Game" }; lib.Add(folder);
+Ok(M("run.exe", @"D:\G\Game\bin\run.exe", "w")?.Id == "f" && GameRules.CanRemember(folder, "run.exe", @"D:\G\Game\bin\run.exe") && !GameRules.CanRemember(folder, "javaw.exe", @"D:\G\Game\javaw.exe"), "scanned folder");
+var pc = new PcSpecs { Cpu = "x", Gpu = "NVIDIA GeForce RTX 3060", Threads = 12, RamGb = 15.8, VramGb = 12, FreeDiskGb = 200 };
+var apex = GameDb.ById("apex"); var rows = Compatibility.Compare(apex, pc, false);
+Ok(Compatibility.Judge(apex, rows, null) is Compatibility.Verdict.Great or Compatibility.Verdict.Good, "good pc");
+pc.RamGb = 4; Ok(Compatibility.Judge(apex, Compatibility.Compare(apex, pc, false), null) == Compatibility.Verdict.Problems, "weak pc");
+Ok(Compatibility.Judge(null, Compatibility.Compare(null, pc, false), null) == Compatibility.Verdict.Unknown, "unknown");
+foreach (var (n, lo, hi) in new[] { ("NVIDIA GeForce GT 730", 5, 12), ("NVIDIA GeForce GTX 960", 30, 45), ("NVIDIA GeForce RTX 3060", 65, 80), ("AMD Radeon RX 6600 XT", 62, 80), ("Intel(R) UHD Graphics 630", 6, 12) })
+  Ok(GpuClass.Score(n) is int v && v >= lo && v <= hi, n + " " + GpuClass.Score(n));
+Console.WriteLine($"{total - fail}/{total} passed"); return fail;

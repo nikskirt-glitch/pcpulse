@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>Assets\pcpulse.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>PC Pulse</Product>
+    <AssemblyTitle>PC Pulse</AssemblyTitle>
+    <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
+    <StartupObject>PCPulse.Program</StartupObject>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <NoWarn>WFAC010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\pcpulse.ico" />
+    <Compile Remove="Tests\**" />
+    <EmbeddedResource Include="UI\Theme.xaml" LogicalName="Theme.xaml" />
+  </ItemGroup>
+</Project>
