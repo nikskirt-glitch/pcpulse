@@ -14,6 +14,20 @@ jobs:
         run: dotnet run --project Tests/Tests.csproj
       - name: Publish
         run: dotnet publish PCPulse.csproj -c Release --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+      - name: Screenshots
+        run: |
+          foreach ($style in @("", "--purple")) {
+            $a = @("--data", "$env:RUNNER_TEMP\data$style", "--shots", "$pwd\shots")
+            if ($style) { $a += $style }
+            $p = Start-Process -FilePath publish\PCPulse.exe -ArgumentList $a -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "PC Pulse did not finish" }
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\data$style\pcpulse.log" -ErrorAction SilentlyContinue; throw "PC Pulse exit code $($p.ExitCode)" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
       - name: Installer
         run: |
           choco install nsis -y --no-progress
