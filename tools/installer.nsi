@@ -11,8 +11,8 @@ OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\PC Pulse"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-!define MUI_ICON "..\Assets\pcpulse.ico"
-!define MUI_UNICON "..\Assets\pcpulse.ico"
+!define MUI_ICON "..\Assets\ny.ico"
+!define MUI_UNICON "..\Assets\ny.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\PCPulse.exe"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -32,7 +32,7 @@ Section
   CreateShortcut "$SMPROGRAMS\PC Pulse.lnk" "$INSTDIR\PCPulse.exe"
   CreateShortcut "$DESKTOP\PC Pulse.lnk" "$INSTDIR\PCPulse.exe"
   WriteRegStr HKCU "${UKEY}" "DisplayName" "PC Pulse"
-  WriteRegStr HKCU "${UKEY}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${UKEY}" "DisplayVersion" "1.0.1"
   WriteRegStr HKCU "${UKEY}" "DisplayIcon" "$INSTDIR\PCPulse.exe"
   WriteRegStr HKCU "${UKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
 SectionEnd

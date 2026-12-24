@@ -62,4 +62,14 @@ pc.RamGb = 4; Ok(Compatibility.Judge(apex, Compatibility.Compare(apex, pc, false
 Ok(Compatibility.Judge(null, Compatibility.Compare(null, pc, false), null) == Compatibility.Verdict.Unknown, "unknown");
 foreach (var (n, lo, hi) in new[] { ("NVIDIA GeForce GT 730", 5, 12), ("NVIDIA GeForce GTX 960", 30, 45), ("NVIDIA GeForce RTX 3060", 65, 80), ("AMD Radeon RX 6600 XT", 62, 80), ("Intel(R) UHD Graphics 630", 6, 12) })
   Ok(GpuClass.Score(n) is int v && v >= lo && v <= hi, n + " " + GpuClass.Score(n));
+// советы по графике
+var gtav = GameDb.ById("gtav");
+Ok(GraphicsAdvisor.FromSpecs(gtav, 20, 16).Preset == GraphicsAdvisor.Preset.Low, "gfx low");
+Ok(GraphicsAdvisor.FromSpecs(gtav, 50, 16).Preset == GraphicsAdvisor.Preset.Medium, "gfx medium");
+Ok(GraphicsAdvisor.FromSpecs(gtav, 72, 16).Preset == GraphicsAdvisor.Preset.High, "gfx high");
+Ok(GraphicsAdvisor.FromSpecs(gtav, 108, 32).Preset == GraphicsAdvisor.Preset.Ultra, "gfx ultra");
+Ok(GraphicsAdvisor.FromSpecs(gtav, 108, 4).Preset == GraphicsAdvisor.Preset.Low, "gfx low ram");
+Ok(GraphicsAdvisor.FromSpecs(GameDb.ById("cs2"), 70, 16).Preset == GraphicsAdvisor.Preset.Unknown && GraphicsAdvisor.FromSpecs(null, 70, 16).Preset == GraphicsAdvisor.Preset.Unknown, "gfx no data");
+Ok(GraphicsAdvisor.FromSpecs(GameDb.ById("pubg"), 120, 64).Preset == GraphicsAdvisor.Preset.High, "gfx no ultra without recommended");
+Ok(GraphicsAdvisor.FromSessions(GraphicsAdvisor.Preset.Medium, new List<Session>()) == null, "gfx no sessions");
 Console.WriteLine($"{total - fail}/{total} passed"); return fail;

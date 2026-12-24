@@ -85,6 +85,8 @@ namespace PCPulse
 
     public class GameEntry
     {
+        public int Preset { get; set; } = -1;   // уровень графики, выбранный пользователем
+
         public string Id { get; set; }
         public string Name { get; set; }
         public string Exe { get; set; }

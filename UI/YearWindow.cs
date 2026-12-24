@@ -55,7 +55,9 @@ namespace PCPulse.UI
         int _i;
 
         static SolidColorBrush Rgb(byte r, byte g, byte b, byte a = 255) => new(Color.FromArgb(a, r, g, b));
-        static readonly Color[] Tints = { Color.FromRgb(47, 140, 255), Color.FromRgb(155, 123, 247), Color.FromRgb(47, 198, 154), Color.FromRgb(232, 162, 61), Color.FromRgb(240, 113, 107) };
+        static Color[] Tints => Theme.NewYear
+            ? new[] { Color.FromRgb(224, 52, 64), Color.FromRgb(36, 168, 88), Color.FromRgb(240, 188, 66), Color.FromRgb(196, 30, 70), Color.FromRgb(20, 130, 90) }
+            : new[] { Color.FromRgb(168, 85, 247), Color.FromRgb(201, 162, 255), Color.FromRgb(139, 92, 246), Color.FromRgb(217, 70, 239), Color.FromRgb(109, 114, 246) };
         readonly GradientStop _tint;
         readonly Polyline _pulse = new() { StrokeThickness = 3, Opacity = 0.55, IsHitTestVisible = false };
 
@@ -64,7 +66,7 @@ namespace PCPulse.UI
             _y = y; _anim = animations;
             _period = y.To - y.From > TimeSpan.FromDays(40) ? L.T("год", "year") : L.T("месяц", "month");
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; ShowInTaskbar = true;
-            Title = "PC Pulse"; Icon = Ui.Logo(); FontFamily = new FontFamily("Segoe UI"); Foreground = Brushes.White;
+            Title = "PC Pulse"; Icon = Ui.Logo(); FontFamily = Theme.Font; Foreground = Brushes.White;
             var owner = Application.Current.MainWindow;
             if (owner != null && owner.IsVisible) Owner = owner;
 
@@ -73,7 +75,7 @@ namespace PCPulse.UI
             _tint.Color = Color.FromArgb(120, Tints[0].R, Tints[0].G, Tints[0].B);
             bg.GradientStops.Add(_tint); bg.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1));
 
-            var root = new Grid { Background = Rgb(9, 11, 18) };
+            var root = new Grid { Background = Theme.NewYear ? Rgb(14, 10, 13) : Rgb(13, 9, 22) };
             root.Children.Add(new Rectangle { Fill = bg });
             root.Children.Add(_pulse);
             root.Children.Add(_stage);
@@ -91,6 +93,13 @@ namespace PCPulse.UI
             DockPanel.SetDock(_next, Dock.Right); nav.Children.Add(_next);
             _dots.VerticalAlignment = VerticalAlignment.Center; nav.Children.Add(_dots);
             root.Children.Add(nav);
+            var st = (Application.Current.MainWindow as MainWindow)?.Engine.Settings;
+            if (Theme.NewYear && animations && st != null && (st.Snow || st.Garland))
+            {
+                var decor = new Decor { Snow = st.Snow, Garland = st.Garland, Amount = st.SnowAmount, GarlandTop = 48 };
+                root.Children.Add(decor);
+                PreviewMouseMove += (_, e) => decor.Brush(e.GetPosition(decor));
+            }
             Content = root;
 
             BuildSlides();
@@ -161,7 +170,7 @@ namespace PCPulse.UI
             {
                 var start = Ui.Button(L.T("Начать", "Start"), () => Go(1), true); start.FontSize = 18; start.Padding = new Thickness(46, 13, 46, 13);
                 start.HorizontalAlignment = HorizontalAlignment.Center; start.Margin = new Thickness(0, 34, 0, 0);
-                return S(new Image { Source = Ui.Logo(), Width = 110, Height = 110, Margin = new Thickness(0, 0, 0, 20) },
+                return S(Ui.BigLogo(190),
                     T(_period == L.T("год", "year") ? L.T("Ваш год с PC Pulse", "Your year with PC Pulse") : L.T("Ваш месяц с PC Pulse", "Your month with PC Pulse"), 58, 255, true),
                     T(_y.From.ToString(_period == L.T("год", "year") ? "yyyy" : "MMMM yyyy", L.Culture), 22, 170),
                     _y.Incomplete.Count > 0 ? T(L.T("Статистика неполная: ", "Incomplete statistics: ") + string.Join(", ", _y.Incomplete), 14, 150) : null, start);

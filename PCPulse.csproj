@@ -8,9 +8,9 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <ApplicationIcon>Assets\pcpulse.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\ny.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>PC Pulse</Product>
     <AssemblyTitle>PC Pulse</AssemblyTitle>
     <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
@@ -19,7 +19,8 @@
     <NoWarn>WFAC010</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="Assets\pcpulse.ico" />
+    <Resource Include="Assets\ny.ico;Assets\purple.ico;Assets\ny.png;Assets\purple.png" />
+    <Resource Include="Assets\Fonts\*.ttf" />
     <Compile Remove="Tests\**" />
     <EmbeddedResource Include="UI\Theme.xaml" LogicalName="Theme.xaml" />
   </ItemGroup>

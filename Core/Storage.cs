@@ -65,7 +65,17 @@ namespace PCPulse
     public class Settings
     {
         public string Theme { get; set; } = "dark";      // dark | light | auto
-        public string Accent { get; set; } = "#2F8CFF";
+        public string PurpleAccent { get; set; } = "";   // пусто = цвет стиля
+        public bool NewYear { get; set; } = true;          // применяется после перезапуска
+        public bool Snow { get; set; } = true;
+        public bool Garland { get; set; } = true;
+        public int SnowAmount { get; set; } = 1;
+        public bool SnowPauseInGame { get; set; } = true;
+        public bool Glass { get; set; } = true;
+        public bool GlassDesktop { get; set; } = true;     // размытие того, что за окном (Windows 11)
+        public int GlassTransparency { get; set; } = 55;
+        public int GlassShine { get; set; } = 55;
+        public int UiScale { get; set; } = 110;
         public bool Animations { get; set; } = true;
         public int UpdateMs { get; set; } = 1000;
         public bool ShowTemps { get; set; } = true;
@@ -81,7 +91,8 @@ namespace PCPulse
         public int KeepDays { get; set; } = 0;             // 0 = бессрочно
         public int MinSessionSec { get; set; } = 30;
         public bool Autostart { get; set; }
-        public bool MinimizeToTray { get; set; } = true;
+        public bool MinimizeToTray { get; set; } = true;   // крестик прячет в трей
+        public bool TrayHintShown { get; set; }
         public bool StartMinimized { get; set; }
         public string Language { get; set; } = "ru";
         public bool AutoYear { get; set; } = true;

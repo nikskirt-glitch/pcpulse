@@ -12,54 +12,13 @@ using Microsoft.Win32;
 
 namespace PCPulse.UI
 {
-    public static class Theme
-    {
-        public static bool IsDark = true;
-        public static Color AccentColor = Color.FromRgb(0x2F, 0x8C, 0xFF);
-
-        public static void Apply(Settings s)
-        {
-            IsDark = s.Theme != "light";
-            if (s.Theme == "auto")
-            {
-                try
-                {
-                    using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-                    IsDark = k?.GetValue("AppsUseLightTheme") is not int v || v == 0;
-                }
-                catch { IsDark = true; }
-            }
-            try { AccentColor = (Color)ColorConverter.ConvertFromString(s.Accent); } catch { }
-            void Set(string key, string dark, string light)
-            {
-                var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(IsDark ? dark : light));
-                b.Freeze(); Application.Current.Resources[key] = b;
-            }
-            Set("Bg", "#10131A", "#F2F4F8");
-            Set("Side", "#131720", "#E9ECF3");
-            Set("Card", "#181D27", "#FFFFFF");
-            Set("Raised", "#202634", "#F5F7FB");
-            Set("Line", "#2A3142", "#D8DEE9");
-            Set("Text", "#E9EDF5", "#161B26");
-            Set("Muted", "#8B94A8", "#5E677A");
-            Set("Hover", "#14FFFFFF", "#0D000000");
-            Set("Good", "#3ECF8E", "#168F5C");
-            Set("Warn", "#F2B84B", "#B7791F");
-            Set("Bad", "#F26D6D", "#C53A3A");
-            var a = new SolidColorBrush(AccentColor); a.Freeze(); Application.Current.Resources["Accent"] = a;
-            var soft = new SolidColorBrush(Color.FromArgb(46, AccentColor.R, AccentColor.G, AccentColor.B)); soft.Freeze(); Application.Current.Resources["AccentSoft"] = soft;
-        }
-
-        public static Brush B(string key) => (Brush)Application.Current.Resources[key];
-    }
-
     /// <summary>Короткие помощники для построения интерфейса из кода.</summary>
     public static class Ui
     {
         public static TextBlock Text(string text, double size = 13, string brush = "Text", bool bold = false, double top = 0, double bottom = 0)
         {
             var t = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 0, bottom) };
-            if (bold) t.FontWeight = FontWeights.SemiBold;
+            if (bold) t.FontWeight = FontWeights.Bold;
             t.SetResourceReference(TextBlock.ForegroundProperty, brush);
             return t;
         }
@@ -69,9 +28,12 @@ namespace PCPulse.UI
 
         public static Border Card(UIElement child, double pad = 18, Thickness? margin = null)
         {
-            var b = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(pad), Child = child, Margin = margin ?? new Thickness(0, 0, 0, 14) };
+            // два слоя: заливка «стекла» с кромкой и блик сверху
+            var shine = new Border { CornerRadius = new CornerRadius(19), Padding = new Thickness(pad), Child = child };
+            shine.SetResourceReference(Border.BackgroundProperty, "Shine");
+            var b = new Border { CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1), Child = shine, Margin = margin ?? new Thickness(0, 0, 0, 14) };
             b.SetResourceReference(Border.BackgroundProperty, "Card");
-            b.SetResourceReference(Border.BorderBrushProperty, "Line");
+            b.SetResourceReference(Border.BorderBrushProperty, "Edge");
             return b;
         }
 
@@ -113,8 +75,8 @@ namespace PCPulse.UI
             var b = new Button { Content = text };
             if (primary)
             {
-                b.SetResourceReference(Control.BackgroundProperty, "Accent");
-                b.SetResourceReference(Control.BorderBrushProperty, "Accent");
+                b.SetResourceReference(Control.BackgroundProperty, "Primary");
+                b.SetResourceReference(Control.BorderBrushProperty, "Edge");
                 b.Foreground = Brushes.White;
             }
             if (tip != null) b.ToolTip = tip;
@@ -175,10 +137,20 @@ namespace PCPulse.UI
             tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(dy, 0, TimeSpan.FromMilliseconds(ms)) { BeginTime = begin, EasingFunction = ease });
         }
 
+        /// <summary>Значок текущего стиля (новогодний или фиолетовый).</summary>
         public static ImageSource Logo()
         {
-            var img = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/pcpulse.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            var img = BitmapFrame.Create(new Uri($"pack://application:,,,/Assets/{Theme.IconName}.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             return img.Decoder.Frames.OrderByDescending(f => f.PixelWidth).First();
+        }
+
+        /// <summary>Большой логотип с названием.</summary>
+        public static FrameworkElement BigLogo(double size)
+        {
+            var img = new Image { Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/{Theme.IconName}.png")), Width = size, Height = size };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            img.Clip = new RectangleGeometry(new Rect(0, 0, size, size), size * 0.13, size * 0.13);
+            return img;
         }
 
         public static ImageSource FileIcon(string path)
@@ -220,7 +192,7 @@ namespace PCPulse.UI
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())
             {
-                dc.DrawRectangle(Theme.B("Bg"), null, new Rect(0, 0, w + 32, h + 32));
+                dc.DrawRectangle(Theme.B("Solid"), null, new Rect(0, 0, w + 32, h + 32));
                 dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(16, 16, w, h));
             }
             var bmp = new RenderTargetBitmap((int)((w + 32) * scale), (int)((h + 32) * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);

@@ -34,15 +34,35 @@ namespace PCPulse.UI
             CheckBox T(string ru, string en, bool v, Action<bool> set, string hint = null) => Ui.Toggle(L.T(ru, en), hint, v, x => { set(x); Save(); });
             Border Section(string title, params UIElement[] items) => Ui.Card(Ui.Stack(new UIElement[] { Ui.H2(title) }.Concat(items).ToArray()), 18);
 
-            var accents = new[] { "#2F8CFF", "#7C6CF2", "#1FB58F", "#E08A2E", "#E05570" };
+            var accents = new[] { "", "#8B5CF6", "#C084FC", "#D946EF", "#6D72F6" };
             var swatches = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var hex in accents)
             {
-                var color = (Color)ColorConverter.ConvertFromString(hex);
-                var b = Ui.Button(s.Accent == hex ? "✓" : "", () => { s.Accent = hex; Apply(); });
+                var color = (Color)ColorConverter.ConvertFromString(hex == "" ? "#A855F7" : hex);
+                var b = Ui.Button(s.PurpleAccent == hex ? "✓" : "", () => { s.PurpleAccent = hex; Apply(); });
                 b.Width = b.Height = 30; b.Padding = new Thickness(0); b.Margin = new Thickness(6, 0, 0, 0); b.Background = new SolidColorBrush(color); b.Foreground = Brushes.White; b.HorizontalContentAlignment = HorizontalAlignment.Center;
                 swatches.Children.Add(b);
             }
+
+            void Look() { Save(); Main.ApplyLook(); }
+            CheckBox V(string ru, string en, bool v, Action<bool> set, string hint = null) => Ui.Toggle(L.T(ru, en), hint, v, x => { set(x); Look(); });
+            FrameworkElement Range(string ru, string en, int value, Action<int> set)
+            {
+                var sl = new Slider { Minimum = 0, Maximum = 100, Value = value, Width = 220, IsSnapToTickEnabled = true, TickFrequency = 5, VerticalAlignment = VerticalAlignment.Center };
+                sl.ValueChanged += (_, e) => { set((int)e.NewValue); Theme.Apply(s); };
+                sl.PreviewMouseLeftButtonUp += (_, _) => Look();
+                sl.KeyUp += (_, _) => Look();
+                sl.LostMouseCapture += (_, _) => Look();
+                return Ui.Field(L.T(ru, en), sl);
+            }
+
+            var restart = Ui.Button(L.T("Перезапустить сейчас", "Restart now"), () => ((App)Application.Current).Restart(), true);
+            restart.HorizontalAlignment = HorizontalAlignment.Left;
+            restart.Visibility = s.NewYear != Theme.NewYear ? Visibility.Visible : Visibility.Collapsed;
+            var style = Ui.Toggle(L.T("Новогодний стиль", "New Year style"),
+                L.T("Требуется перезапуск. Включён: красно-зелёный дизайн и новогодний логотип. Выключен: фиолетовый дизайн и обычный логотип.",
+                    "Needs a restart. On: red-green design and the holiday logo. Off: purple design and the regular logo."),
+                s.NewYear, x => { s.NewYear = x; Save(); restart.Visibility = x != Theme.NewYear ? Visibility.Visible : Visibility.Collapsed; });
 
             var keep = new[] { 0, 30, 90, 180, 365 };
             var rates = new[] { 500, 1000, 2000, 5000 };
@@ -51,9 +71,24 @@ namespace PCPulse.UI
             Size();
 
             var body = Ui.Stack(Ui.H1(L.T("Настройки", "Settings")),
+                Section(L.T("Стиль", "Style"), style, restart),
+                Theme.NewYear ? Section(L.T("Новогоднее настроение", "Holiday mood"),
+                    Ui.Muted(L.T("Внимание: снег и украшения немного нагружают процессор и видеокарту, и это видно в показателях PC Pulse.", "Note: snow and decorations add a little CPU and GPU load, which shows up in PC Pulse readings."), 12.5, 0, 6),
+                    V("Снег и сугробы", "Snow and snowdrifts", s.Snow, x => s.Snow = x, L.T("Сугробы внизу окна разгребаются движением мышки.", "Brush the snowdrifts away with the mouse.")),
+                    V("Гирлянда с игрушками", "Garland with toys", s.Garland, x => s.Garland = x),
+                    V("Останавливать снег во время игры", "Freeze snow while gaming", s.SnowPauseInGame, x => s.SnowPauseInGame = x),
+                    Ui.Field(L.T("Количество снега", "Amount of snow"), Ui.Combo(new[] { L.T("Мало", "Light"), L.T("Средне", "Medium"), L.T("Много", "Heavy") }, s.SnowAmount, i => { s.SnowAmount = i; Look(); }))) : null,
+                Section(L.T("Стекло", "Glass"),
+                    V("Стеклянный интерфейс", "Glass interface", s.Glass, x => s.Glass = x),
+                    Range("Прозрачность", "Transparency", s.GlassTransparency, x => s.GlassTransparency = x),
+                    Range("Яркость бликов", "Highlight strength", s.GlassShine, x => s.GlassShine = x),
+                    Theme.AcrylicSupported
+                        ? V("Размывать то, что за окном", "Blur what is behind the window", s.GlassDesktop, x => s.GlassDesktop = x, L.T("Если в Windows выключены эффекты прозрачности, размытия не будет.", "No blur if Windows transparency effects are off."))
+                        : Ui.Muted(L.T("Размытие рабочего стола за окном доступно только в Windows 11 22H2 и новее.", "Blurring the desktop behind the window needs Windows 11 22H2 or later."), 12.5)),
                 Section(L.T("Внешний вид", "Appearance"),
                     Ui.Field(L.T("Тема", "Theme"), Ui.Combo(new[] { L.T("Тёмная", "Dark"), L.T("Светлая", "Light"), L.T("Автоматическая", "Automatic") }, s.Theme == "light" ? 1 : s.Theme == "auto" ? 2 : 0, i => { s.Theme = i == 1 ? "light" : i == 2 ? "auto" : "dark"; Apply(); })),
-                    Ui.Field(L.T("Акцентный цвет", "Accent color"), swatches),
+                    Ui.Field(L.T("Размер интерфейса", "Interface size"), Ui.Combo(new[] { "100 %", "110 %", "120 %", "130 %" }, Math.Clamp((s.UiScale - 100) / 10, 0, 3), i => { s.UiScale = 100 + i * 10; Look(); })),
+                    Theme.NewYear ? null : Ui.Field(L.T("Оттенок фиолетового", "Purple shade"), swatches),
                     T("Анимации интерфейса", "Interface animations", s.Animations, x => { s.Animations = x; Dialog.AnimationsOn = x; })),
                 Section(L.T("Мониторинг", "Monitoring"),
                     Ui.Field(L.T("Частота обновления", "Update interval"), Ui.Combo(new[] { L.T("0,5 секунды", "0.5 s"), L.T("1 секунда", "1 s"), L.T("2 секунды", "2 s"), L.T("5 секунд", "5 s") }, Math.Max(0, Array.IndexOf(rates, s.UpdateMs)), i => { s.UpdateMs = rates[i]; Save(); })),
@@ -88,7 +123,7 @@ namespace PCPulse.UI
                     Ui.Row(Ui.Button(L.T("Очистить историю", "Clear history"), () => HistoryPage.Clear(E, Size)), Ui.Button(L.T("Открыть папку данных", "Open data folder"), () => Process.Start("explorer.exe", "\"" + E.DataDir + "\"")))),
                 Section(L.T("Запуск", "Startup"),
                     Ui.Toggle(L.T("Запускать вместе с Windows", "Start with Windows"), null, Autostart.Enabled, x => { try { Autostart.Set(x); s.Autostart = x; Save(); } catch (Exception e) { Dialog.Info("PC Pulse", e.Message); } }),
-                    T("Сворачивать в системный трей", "Minimize to tray", s.MinimizeToTray, x => s.MinimizeToTray = x, L.T("Крестик тоже прячет окно в трей, чтобы запись игр продолжалась. Выход — через меню значка.", "Close also hides to tray so recording continues. Exit from the tray menu.")),
+                    T("Крестик прячет в трей", "Close button hides to tray", s.MinimizeToTray, x => s.MinimizeToTray = x, L.T("Запись игр продолжается. «Свернуть» оставляет программу на панели задач. Выход — через меню значка у часов.", "Recording continues. Minimize keeps the app on the taskbar. Quit from the tray icon menu.")),
                     T("Запускать свёрнутым (при автозапуске)", "Start minimized (on autostart)", s.StartMinimized, x => s.StartMinimized = x)),
                 Section(L.T("Дополнительно", "Advanced"),
                     Ui.Field(L.T("Язык интерфейса", "Language"), Ui.Combo(new[] { "Русский", "English" }, s.Language == "en" ? 1 : 0, i => { s.Language = i == 1 ? "en" : "ru"; Apply(); })),
@@ -111,12 +146,14 @@ namespace PCPulse.UI
     {
         public AboutPage(MainWindow m) : base(m)
         {
-            var img = new Image { Source = Ui.Logo(), Width = 84, Height = 84, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+            var img = Ui.BigLogo(150); img.HorizontalAlignment = HorizontalAlignment.Left; img.Margin = new Thickness(0, 0, 0, 12);
+            var updates = Ui.Button(L.T("Обновления", "Updates"), () => Main.Go("updates"), true);
+            updates.HorizontalAlignment = HorizontalAlignment.Left; updates.Margin = new Thickness(0, 14, 0, 0);
             Content = Ui.Scroll(Ui.Stack(Ui.H1(L.T("О программе", "About")),
                 Ui.Card(Ui.Stack(img, Ui.Text("PC Pulse " + App.Version, 18, "Text", true),
                     Ui.Text(L.T("Мониторинг производительности компьютера во время игр.", "PC performance monitoring for gaming."), 13.5, "Text", false, 6),
                     Ui.Muted(L.T("Работает полностью локально: без регистрации, ключей и отправки данных. Выводы строятся по правилам из базы фраз " + Phrases.TotalVariants + " вариантов и только по реальным замерам.",
-                                 "Fully local: no accounts, keys or data uploads. Conclusions come from rules and a phrase base, using real measurements only."), 13, 10))),
+                                 "Fully local: no accounts, keys or data uploads. Conclusions come from rules and a phrase base, using real measurements only."), 13, 10), updates)),
                 Ui.Card(Ui.Stack(Ui.H2(L.T("Что и откуда измеряется", "Where the numbers come from")),
                     Ui.Text(L.T("CPU, диск и GPU — счётчики производительности Windows.\nПамять — GlobalMemoryStatusEx.\nТемпература и память видеокарты — драйвер WDDM (как в диспетчере задач). Не все драйверы отдают температуру.\nТемпература процессора — только при запущенном LibreHardwareMonitor.\nЕсли датчика нет, пишется «Недоступно».\nFPS программа не измеряет.",
                                 "CPU, disk, GPU: Windows performance counters.\nMemory: GlobalMemoryStatusEx.\nGPU temperature and VRAM: the WDDM driver. Not every driver reports temperature.\nCPU temperature: only with LibreHardwareMonitor running.\nMissing sensors show as “Unavailable”.\nFPS is not measured."), 13)))));

@@ -33,7 +33,7 @@ namespace PCPulse.UI
         }
 
         FormattedText Ft(string s, Brush b, double size = 11)
-            => new(s, L.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, b, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            => new(s, L.Culture, FlowDirection.LeftToRight, new Typeface(Theme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), size, b, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
         protected override void OnRender(DrawingContext dc)
         {
@@ -137,9 +137,9 @@ namespace PCPulse.UI
                 dc.DrawLine(pen, p1, p2);
             }
             double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            var big = new FormattedText(_value.HasValue ? Math.Round(_value.Value) + "%" : "—", L.Culture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), Math.Max(16, r * 0.38), Theme.B("Text"), dip);
+            var big = new FormattedText(_value.HasValue ? Math.Round(_value.Value) + "%" : "—", L.Culture, FlowDirection.LeftToRight, new Typeface(Theme.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), Math.Max(16, r * 0.38), Theme.B("Text"), dip);
             dc.DrawText(big, new Point(c.X - big.Width / 2, c.Y - big.Height * 0.78));
-            var cap = new FormattedText(_value.HasValue ? Caption : Fmt.NA, L.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11.5, Theme.B("Muted"), dip);
+            var cap = new FormattedText(_value.HasValue ? Caption : Fmt.NA, L.Culture, FlowDirection.LeftToRight, new Typeface(Theme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11.5, Theme.B("Muted"), dip);
             dc.DrawText(cap, new Point(c.X - cap.Width / 2, c.Y + big.Height * 0.18));
         }
     }
@@ -165,11 +165,11 @@ namespace PCPulse.UI
             {
                 double bh = (h - 40) * Data[i].value / max * grow, x = slot * i + (slot - bw) / 2;
                 dc.DrawRoundedRectangle(Theme.B("Accent"), null, new Rect(x, h - 20 - Math.Max(2, bh), bw, Math.Max(2, bh)), 4, 4);
-                var t = new FormattedText(Data[i].label, L.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, muted, dip) { MaxTextWidth = slot, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
+                var t = new FormattedText(Data[i].label, L.Culture, FlowDirection.LeftToRight, new Typeface(Theme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11, muted, dip) { MaxTextWidth = slot, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
                 dc.DrawText(t, new Point(slot * i, h - 16));
                 if (Data[i].value > 0)
                 {
-                    var v = new FormattedText(Data[i].value.ToString(Format, L.Culture), L.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, muted, dip);
+                    var v = new FormattedText(Data[i].value.ToString(Format, L.Culture), L.Culture, FlowDirection.LeftToRight, new Typeface(Theme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11, muted, dip);
                     dc.DrawText(v, new Point(x + bw / 2 - v.Width / 2, h - 36 - Math.Max(2, bh)));
                 }
             }
@@ -178,11 +178,12 @@ namespace PCPulse.UI
 
     public static class Palette
     {
+        static Color C(uint v) => Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);
         public static Color Cpu => Theme.AccentColor;
-        public static readonly Color Ram = Color.FromRgb(0x9B, 0x7B, 0xF7);
-        public static readonly Color Gpu = Color.FromRgb(0x2F, 0xC6, 0x9A);
-        public static readonly Color Disk = Color.FromRgb(0xE8, 0xA2, 0x3D);
-        public static readonly Color Net = Color.FromRgb(0x4F, 0xC3, 0xE8);
-        public static readonly Color Temp = Color.FromRgb(0xF0, 0x71, 0x6B);
+        public static Color Ram => C(Theme.NewYear ? 0x2FC56Eu : 0xC9A2FFu);
+        public static Color Gpu => C(Theme.NewYear ? 0xF0BC42u : 0x5EC8F2u);
+        public static Color Disk => C(Theme.NewYear ? 0x7FD1A4u : 0xF29BD4u);
+        public static Color Net => C(Theme.NewYear ? 0xF08A7Eu : 0x8FA2FFu);
+        public static Color Temp => C(0xF0716Bu);
     }
 }

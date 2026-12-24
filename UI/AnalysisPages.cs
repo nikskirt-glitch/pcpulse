@@ -114,6 +114,35 @@ namespace PCPulse.UI
 
         static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
+        Border GraphicsCard(GameEntry g, KnownGame known, PcSpecs pc, List<Session> played)
+        {
+            var spec = GraphicsAdvisor.FromSpecs(known, GpuClass.Score(pc.Gpu), pc.RamGb);
+            var levels = new[] { GraphicsAdvisor.Preset.Low, GraphicsAdvisor.Preset.Medium, GraphicsAdvisor.Preset.High, GraphicsAdvisor.Preset.Ultra };
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 8) };
+            foreach (var p in levels)
+            {
+                var chip = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0),
+                    Child = Ui.Text(GraphicsAdvisor.Name(p), 13.5, "Text", p == spec.Preset) };
+                chip.SetResourceReference(Border.BackgroundProperty, p == spec.Preset ? "AccentSoft" : "Raised");
+                chip.SetResourceReference(Border.BorderBrushProperty, p == spec.Preset ? "Accent" : "Line");
+                chips.Children.Add(chip);
+            }
+            var measured = Ui.Text("", 13, "Text", false, 8);
+            void Measured(int preset)
+            {
+                var a = GraphicsAdvisor.FromSessions((GraphicsAdvisor.Preset)preset, played);
+                measured.Text = a != null ? L.T("По вашим замерам: ", "From your measurements: ") + GraphicsAdvisor.Name(a.Preset) + ". " + a.Why
+                    : preset < 0 ? L.T("Укажите, на каком уровне вы играете, и после сессии от 5 минут PC Pulse подскажет, есть ли запас.", "Tell PC Pulse which level you use; after a 5+ minute session it will say whether there is headroom.")
+                    : L.T("Замеров пока нет: поиграйте не меньше 5 минут.", "No measurements yet: play for at least 5 minutes.");
+            }
+            var mine = Ui.Combo(new[] { L.T("Не указано", "Not set") }.Concat(levels.Select(GraphicsAdvisor.Name)), g.Preset + 1, i => { g.Preset = i - 1; E.Games.Save(); Measured(g.Preset); }, 180);
+            Measured(g.Preset);
+            return Ui.Card(Ui.Stack(Ui.H2(L.T("Какую графику поставить", "Which graphics setting")),
+                spec.Preset == GraphicsAdvisor.Preset.Unknown ? null : chips, Ui.Muted(spec.Why, 12.5),
+                Ui.Field(L.T("Сейчас в игре у меня", "I currently play at"), mine), measured,
+                Ui.Muted(L.T("Это совет, а не тест FPS. Настройки игры PC Pulse не меняет — выберите уровень в меню самой игры.", "This is advice, not an FPS test. PC Pulse doesn't change game settings; pick the level in the game's menu."), 11.5, 8)));
+        }
+
         void Show(GameEntry g)
         {
             _result.Children.Clear();
@@ -140,6 +169,8 @@ namespace PCPulse.UI
                 known?.NoteRu != null ? Ui.Text(L.T(known.NoteRu, known.NoteEn), 13, "Muted", false, 6) : null, Ui.Muted(basis, 11.5, 8))));
             _result.Children.Add(Ui.Card(Ui.Stack(Ui.H2(L.T("Ваш компьютер", "Your PC")),
                 Ui.Text($"{pc.Os}\n{pc.Cpu} · {pc.Threads} {L.T("потоков", "threads")}\n{pc.Gpu ?? Fmt.NA}" + (pc.VramGb.HasValue ? $" · {Fmt.Gb(pc.VramGb.Value)} VRAM" : "") + $"\nRAM {Fmt.Gb(pc.RamGb)}\n{L.T("Свободно на диске", "Free disk")}: {Fmt.Gb(pc.FreeDiskGb)}", 13))));
+
+            _result.Children.Add(GraphicsCard(g, known, pc, played));
 
             var extra = new StackPanel();
             var buttons = Ui.Row(

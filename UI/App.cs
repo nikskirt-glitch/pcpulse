@@ -13,7 +13,7 @@ namespace PCPulse
 {
     public class App : System.Windows.Application
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         Engine _engine;
         MainWindow _window;
         Forms.NotifyIcon _tray;
@@ -32,7 +32,7 @@ namespace PCPulse
             {
                 Log.Write("ui: " + x.Exception);
                 x.Handled = true;
-                if (_errors++ < 2) Dialog.Info("PC Pulse", L.T("Произошла ошибка, подробности в журнале pcpulse.log:\n", "An error occurred, see pcpulse.log:\n") + x.Exception.Message);
+                if (_errors++ < 2 && !_args.Contains("--shots")) Dialog.Info("PC Pulse", L.T("Произошла ошибка, подробности в журнале pcpulse.log:\n", "An error occurred, see pcpulse.log:\n") + x.Exception.Message);
             };
             AppDomain.CurrentDomain.UnhandledException += (_, x) => Log.Write("fatal: " + x.ExceptionObject);
 
@@ -46,7 +46,12 @@ namespace PCPulse
             var st = _engine.Settings;
             L.En = st.Language == "en";
             Dialog.AnimationsOn = st.Animations;
+            var shots = Array.IndexOf(_args, "--shots");
+            var shotsDir = shots >= 0 && shots + 1 < _args.Length ? Path.GetFullPath(_args[shots + 1]) : null;
+            Theme.NewYear = _args.Contains("--purple") ? false : st.NewYear;
+            Theme.AcrylicAllowed = shotsDir == null;
             Theme.Apply(st);
+            if (shotsDir != null) st.StorageNoticeShown = true;
 
             _window = new MainWindow(_engine);
             MainWindow = _window;
@@ -54,12 +59,18 @@ namespace PCPulse
             _window.OverlayToggled += ShowOverlay;
             _window.SettingsChanged += BuildTray;
             BuildTray();
+            _window.HiddenFirstTime += () => Toast.Show(L.T("PC Pulse продолжает работать", "PC Pulse is still running"),
+                L.T("Он в трее у часов. Дважды щёлкните значок, чтобы открыть.", "It is in the tray near the clock. Double-click the icon to open it."),
+                L.T("Выйти совсем", "Quit"), () => { _window.ReallyExit = true; Shutdown(); }, L.T("Понятно", "Got it"));
 
             _engine.Tick += OnTick;
             _engine.SessionStarted += g => { if (st.NotifySessionStart) Toast.Show(L.T("Запись началась", "Recording started"), g.Name); };
             _engine.SessionEnded += OnSessionEnded;
             _engine.Unusual += m => Toast.Show(L.T("Необычная нагрузка", "Unusual load"), m, L.T("Диспетчер задач", "Task manager"), () => { _window.ShowFromTray(); _window.Go("tasks"); }, L.T("Закрыть", "Dismiss"));
             _engine.Start();
+
+            if (shotsDir != null) { _window.Show(); TakeShots(shotsDir); return; }
+            Shortcuts.UpdateIcons(dir);
 
             var thread = new Thread(() => { while (_show.WaitOne()) Dispatcher.BeginInvoke(() => _window.ShowFromTray()); }) { IsBackground = true };
             thread.Start();
@@ -87,7 +98,47 @@ namespace PCPulse
             _recapTimer.Start();
         }
 
+        /// <summary>Самопроверка для сборочного сервера: открывает все страницы и сохраняет их картинками.</summary>
+        async void TakeShots(string dir)
+        {
+            int code = 0;
+            try
+            {
+                Directory.CreateDirectory(dir);
+                await System.Threading.Tasks.Task.Delay(3000);
+                foreach (var page in new[] { "home", "tasks", "games", "analysis", "compat", "history", "year", "settings", "about", "updates" })
+                {
+                    _window.Go(page);
+                    await System.Threading.Tasks.Task.Delay(2200);
+                    var root = (FrameworkElement)_window.Content;
+                    var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                    var dv = new System.Windows.Media.DrawingVisual();
+                    using (var dc = dv.RenderOpen()) dc.DrawRectangle(Theme.B("Bg"), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                    bmp.Render(dv); bmp.Render(root);
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                    using var f = File.Create(Path.Combine(dir, (Theme.NewYear ? "newyear-" : "purple-") + page + ".png"));
+                    enc.Save(f);
+                }
+                if (_errors > 0) code = 2;
+            }
+            catch (Exception e) { Log.Write("shots: " + e); code = 1; }
+            Shutdown(code);
+        }
+
         static ResourceDictionary PrepareTheme(Stream s) => (ResourceDictionary)XamlReader.Load(s);
+
+        public void Restart()
+        {
+            var i = Array.IndexOf(_args, "--data");
+            var p = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false };
+            if (i >= 0 && i + 1 < _args.Length) { p.ArgumentList.Add("--data"); p.ArgumentList.Add(Path.GetFullPath(_args[i + 1])); }
+            p.ArgumentList.Add("--restart");
+            _window.ReallyExit = true;
+            try { System.Diagnostics.Process.Start(p); }
+            catch (Exception e) { Log.Write("restart: " + e); Dialog.Info("PC Pulse", e.Message); return; }
+            Shutdown();
+        }
 
         void OnTick(Sample s)
         {
@@ -159,7 +210,7 @@ namespace PCPulse
                 _tray = new Forms.NotifyIcon { Text = "PC Pulse", Visible = true };
                 try
                 {
-                    var info = GetResourceStream(new Uri("pack://application:,,,/Assets/pcpulse.ico"));
+                    var info = GetResourceStream(new Uri("pack://application:,,,/Assets/" + Theme.IconName + ".ico"));
                     using var s = info.Stream;
                     _tray.Icon = new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize);
                 }
@@ -193,7 +244,11 @@ namespace PCPulse
         [STAThread]
         public static int Main(string[] args)
         {
-            using var mutex = new Mutex(true, @"Local\PCPulse.SingleInstance", out bool first);
+            using var mutex = new Mutex(false, @"Local\PCPulse.SingleInstance");
+            bool first;
+            try { first = mutex.WaitOne(args.Contains("--restart") ? 15000 : 0); }
+            catch (AbandonedMutexException) { first = true; }
+            if (args.Contains("--shots")) first = true;
             using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PCPulse.Show");
             if (!first) { show.Set(); return 0; }
             return new App(show, args).Run();

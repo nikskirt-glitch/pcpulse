@@ -17,7 +17,7 @@ namespace PCPulse.UI
         {
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
             ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; SizeToContent = SizeToContent.Height; Width = width;
-            FontFamily = new FontFamily("Segoe UI"); Title = title;
+            FontFamily = Theme.Font; Title = title;
             var owner = Application.Current.MainWindow;
             if (owner != null && owner != this && owner.IsVisible) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
             else WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -28,6 +28,7 @@ namespace PCPulse.UI
         {
             var head = Ui.Text(Title, 17, "Text", true, 0, 12);
             var card = Ui.Card(Ui.Stack(head, body), 22, new Thickness(14));
+            card.SetResourceReference(Border.BackgroundProperty, "Raised");
             card.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch { } };
             card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.45 };
             Content = card;
@@ -83,7 +84,7 @@ namespace PCPulse.UI
             {
                 WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false, ShowActivated = false, Topmost = true, Width = 380, SizeToContent = SizeToContent.Height,
-                FontFamily = new FontFamily("Segoe UI")
+                FontFamily = Theme.Font
             };
             var head = new DockPanel();
             var img = new Image { Source = Ui.Logo(), Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0) };
@@ -98,7 +99,8 @@ namespace PCPulse.UI
                 row.Margin = new Thickness(0, 12, 0, -8);
                 body.Children.Add(row);
             }
-            t.Content = Ui.Card(body, 16, new Thickness(10));
+            var box = Ui.Card(body, 16, new Thickness(10)); box.SetResourceReference(Border.BackgroundProperty, "Raised");
+            t.Content = box;
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(primary == null ? 7 : 25) };
             timer.Tick += (_, _) => { timer.Stop(); t.Close(); };
             t.Loaded += (_, _) =>
@@ -126,9 +128,9 @@ namespace PCPulse.UI
         {
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; Topmost = true;
             ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight;
-            FontFamily = new FontFamily("Segoe UI");
+            FontFamily = Theme.Font;
             _text.TextWrapping = TextWrapping.NoWrap; _text.LineHeight = 19;
-            var card = Ui.Card(_text, 10, new Thickness(0));
+            var card = Ui.Card(_text, 10, new Thickness(0)); card.SetResourceReference(Border.BackgroundProperty, "Raised");
             card.Opacity = 0.92; card.ToolTip = L.T("Перетащите мышью. Двойной щелчок — скрыть.", "Drag to move. Double-click to hide.");
             card.MouseLeftButtonDown += (_, e) =>
             {
